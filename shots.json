@@ -1,0 +1,6 @@
+[
+  {"id": "1-start", "query": "?shot=start&seed=1"},
+  {"id": "2-play", "query": "?shot=play&seed=1"},
+  {"id": "3-battle", "query": "?shot=battle&seed=1"},
+  {"id": "4-finish", "query": "?shot=finish&seed=1"}
+]

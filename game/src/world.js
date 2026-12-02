@@ -1,0 +1,230 @@
+import { RNG } from './random.js';
+import { CONFIG } from './config.js';
+
+export class World {
+  constructor(seed = 1, shotMode = null) {
+    this.rng = new RNG(seed);
+    this.shotMode = shotMode;
+    this.trackPoints = [
+      {x: 400, y: 700}, {x: 800, y: 700}, {x: 1050, y: 550},
+      {x: 1100, y: 300}, {x: 950, y: 150}, {x: 650, y: 150},
+      {x: 450, y: 250}, {x: 250, y: 200}, {x: 150, y: 350},
+      {x: 180, y: 550}, {x: 280, y: 680}
+    ];
+    this.cars = [];
+    this.skids = [];
+    this.particles = [];
+    this.checkpointCount = this.trackPoints.length;
+    this.initCars();
+  }
+
+  initCars() {
+    const silhouettes = ['f1', 'gt', 'muscle', 'buggy', 'wedge', 'hatch'];
+    const colors = ['#38bdf8', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+    
+    // Player
+    this.cars.push({
+      id: 0,
+      name: CONFIG.gameName,
+      isPlayer: true,
+      x: this.trackPoints[0].x - 30,
+      y: this.trackPoints[0].y,
+      vx: 0, vy: 0,
+      angle: -Math.PI / 2,
+      speed: 0,
+      maxSpeed: CONFIG.maxSpeed,
+      accel: CONFIG.acceleration,
+      steer: CONFIG.turnSpeed,
+      color: colors[0],
+      silhouette: silhouettes[0],
+      lap: 1,
+      checkpoint: 0,
+      distance: 0,
+      finished: false,
+      finishTime: 0,
+      bestLap: 0,
+      lastLapTime: 0,
+      lapStartTime: 0,
+      drift: 0
+    });
+
+    // AI Opponents
+    for (let i = 1; i <= CONFIG.aiCount; i++) {
+      const offsetX = (i % 2 === 0 ? 1 : -1) * 35;
+      const offsetY = Math.floor((i - 1) / 2) * 45 - 20;
+      this.cars.push({
+        id: i,
+        name: `AI ${i}`,
+        isPlayer: false,
+        x: this.trackPoints[0].x + offsetX,
+        y: this.trackPoints[0].y + offsetY,
+        vx: 0, vy: 0,
+        angle: -Math.PI / 2,
+        speed: 0,
+        maxSpeed: CONFIG.maxSpeed * (0.92 + this.rng.next() * 0.12),
+        accel: CONFIG.acceleration * 0.95,
+        steer: CONFIG.turnSpeed * 1.1,
+        color: colors[i],
+        silhouette: silhouettes[i],
+        lap: 1,
+        checkpoint: 0,
+        distance: 0,
+        targetNode: 1,
+        finished: false,
+        finishTime: 0,
+        bestLap: 0,
+        lastLapTime: 0,
+        lapStartTime: 0,
+        drift: 0,
+        skill: 0.85 + this.rng.next() * 0.2
+      });
+    }
+
+    // Apply deterministic initial states for shots
+    if (this.shotMode === 'play' || this.shotMode === 'battle') {
+      const p = this.cars[0];
+      p.lap = 2;
+      p.checkpoint = 3;
+      p.x = 900; p.y = 250;
+      p.speed = 7.2;
+      p.angle = -0.5;
+
+      // Position AI close to player for battle/play shots
+      for (let i = 1; i < this.cars.length; i++) {
+        const ai = this.cars[i];
+        ai.lap = 2;
+        ai.checkpoint = 3;
+        ai.x = p.x + (i * 25) - 50;
+        ai.y = p.y + ((i % 2 === 0) ? 30 : -30);
+        ai.speed = 7.0;
+        ai.angle = -0.55;
+      }
+    } else if (this.shotMode === 'finish') {
+      this.cars.forEach((c, idx) => {
+        c.lap = 3;
+        c.finished = true;
+        c.finishTime = 65.4 + idx * 2.1;
+      });
+    }
+  }
+
+  update(input, dt, raceTime) {
+    const player = this.cars[0];
+
+    if (this.shotMode === 'start') {
+      player.speed = 0;
+      return;
+    }
+    if (this.shotMode === 'finish') {
+      player.speed = 0;
+      return;
+    }
+
+    // Player driving physics
+    if (!player.finished) {
+      if (input.up) {
+        player.speed = Math.min(player.maxSpeed, player.speed + player.accel);
+      } else if (input.down) {
+        player.speed = Math.max(-2, player.speed - CONFIG.braking);
+      } else {
+        player.speed *= (1 - CONFIG.friction);
+      }
+
+      if (input.left && Math.abs(player.speed) > 0.5) {
+        player.angle -= player.steer * (player.speed / player.maxSpeed);
+      }
+      if (input.right && Math.abs(player.speed) > 0.5) {
+        player.angle += player.steer * (player.speed / player.maxSpeed);
+      }
+
+      player.vx = Math.cos(player.angle) * player.speed;
+      player.vy = Math.sin(player.angle) * player.speed;
+      player.x += player.vx;
+      player.y += player.vy;
+
+      if (!this.isOnTrack(player.x, player.y)) {
+        player.speed *= (1 - CONFIG.offroadFriction);
+      }
+    }
+
+    // AI update
+    for (let i = 1; i < this.cars.length; i++) {
+      const ai = this.cars[i];
+      if (ai.finished) continue;
+
+      const target = this.trackPoints[ai.targetNode];
+      const dx = target.x - ai.x;
+      const dy = target.y - ai.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 120) {
+        ai.targetNode = (ai.targetNode + 1) % this.trackPoints.length;
+      }
+
+      const desiredAngle = Math.atan2(dy, dx);
+      let angleDiff = desiredAngle - ai.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+      ai.angle += Math.max(-0.05, Math.min(0.05, angleDiff));
+      ai.speed = Math.min(ai.maxSpeed * ai.skill, ai.speed + ai.accel);
+
+      ai.x += Math.cos(ai.angle) * ai.speed;
+      ai.y += Math.sin(ai.angle) * ai.speed;
+
+      this.updateCarProgress(ai, raceTime);
+    }
+
+    this.updateCarProgress(player, raceTime);
+    this.sortStandings();
+  }
+
+  isOnTrack(x, y) {
+    for (let i = 0; i < this.trackPoints.length; i++) {
+      const p1 = this.trackPoints[i];
+      const p2 = this.trackPoints[(i + 1) % this.trackPoints.length];
+      const dist = this.pointToSegmentDist(x, y, p1.x, p1.y, p2.x, p2.y);
+      if (dist < CONFIG.trackWidth / 2) return true;
+    }
+    return false;
+  }
+
+  pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const l2 = (x2 - x1)**2 + (y2 - y1)**2;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1)*(x2 - x1) + (py - y1)*(y2 - y1)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t*(x2 - x1)), py - (y1 + t*(y2 - y1)));
+  }
+
+  updateCarProgress(car, raceTime) {
+    if (car.finished) return;
+    const targetNode = this.trackPoints[car.checkpoint];
+    const dist = Math.hypot(car.x - targetNode.x, car.y - targetNode.y);
+    if (dist < 150) {
+      car.checkpoint = (car.checkpoint + 1) % this.checkpointCount;
+      if (car.checkpoint === 0) {
+        if (car.lap < CONFIG.laps) {
+          const lapTime = raceTime - car.lapStartTime;
+          if (car.bestLap === 0 || lapTime < car.bestLap) car.bestLap = lapTime;
+          car.lastLapTime = lapTime;
+          car.lapStartTime = raceTime;
+          car.lap++;
+        } else {
+          car.finished = true;
+          car.finishTime = raceTime;
+        }
+      }
+    }
+    car.distance = car.lap * 10000 + car.checkpoint * 1000 - Math.hypot(car.x - targetNode.x, car.y - targetNode.y);
+  }
+
+  sortStandings() {
+    this.cars.sort((a, b) => {
+      if (a.finished && b.finished) return a.finishTime - b.finishTime;
+      if (a.finished) return -1;
+      if (b.finished) return 1;
+      return b.distance - a.distance;
+    });
+  }
+}
