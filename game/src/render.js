@@ -32,6 +32,37 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(gx, 415, 12, 0, Math.PI*2); ctx.fill();
     }
 
+    // (a) Tyre-stack barriers at the 4 tightest corners
+    const tyreCorners = [
+      { x: 1050, y: 550 },
+      { x: 950, y: 150 },
+      { x: 250, y: 200 },
+      { x: 180, y: 550 }
+    ];
+    tyreCorners.forEach(corner => {
+      [[0,0], [15,10], [-10,12]].forEach(([ox, oy]) => {
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath(); ctx.arc(corner.x + ox, corner.y + oy, 8, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(corner.x + ox, corner.y + oy, 8, 0, Math.PI*2); ctx.stroke();
+      });
+    });
+
+    // (b) Scattered trees on the grass away from the track
+    const treePositions = [
+      {x: 500, y: 400}, {x: 700, y: 450}, {x: 350, y: 500}, {x: 900, y: 450},
+      {x: 600, y: 600}, {x: 300, y: 300}, {x: 1000, y: 350}, {x: 520, y: 120},
+      {x: 880, y: 480}, {x: 80, y: 430}
+    ];
+    treePositions.forEach(t => {
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(t.x - 3, t.y - 3, 6, 6);
+      ctx.fillStyle = "#15803d";
+      ctx.beginPath(); ctx.arc(t.x, t.y - 6, 12, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath(); ctx.arc(t.x - 3, t.y - 9, 7, 0, Math.PI*2); ctx.fill();
+    });
+
     // Red curbs
     ctx.lineWidth = CONFIG.trackWidth + 16;
     ctx.lineCap = 'butt';
@@ -75,6 +106,19 @@ export class Renderer {
     ctx.closePath();
     ctx.stroke();
 
+    // (c) Dashed white centre line along the asphalt
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
+    ctx.setLineDash([18, 22]);
+    ctx.beginPath();
+    world.trackPoints.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     // Start/finish checkered line & gantry
     const p0 = world.trackPoints[0];
     const p1 = world.trackPoints[1];
@@ -89,6 +133,37 @@ export class Renderer {
       ctx.fillRect(i, -6, 10, 12);
     }
     ctx.restore();
+
+    // (d) Start gantry posts and banner
+    ctx.save();
+    ctx.translate(p0.x, p0.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-CONFIG.trackWidth / 2 - 6, -35, 8, 70);
+    ctx.fillRect(CONFIG.trackWidth / 2 - 2, -35, 8, 70);
+    ctx.fillStyle = "#b91c1c";
+    ctx.fillRect(-CONFIG.trackWidth / 2 - 10, -38, CONFIG.trackWidth + 20, 20);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("EMBER CIRCUIT", 0, -24);
+    ctx.restore();
+
+    // Draw skids
+    if (world.skids && world.skids.length > 0) {
+      world.skids.forEach(skid => {
+        ctx.save();
+        ctx.translate(skid.x, skid.y);
+        ctx.rotate(skid.angle);
+        ctx.strokeStyle = "rgba(0,0,0,0.35)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-skid.len / 2, 0);
+        ctx.lineTo(skid.len / 2, 0);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
 
     // Draw cars
     world.cars.forEach(car => this.drawCar(car));
@@ -166,6 +241,22 @@ export class Renderer {
     const secs = (raceTime % 60).toFixed(1).padStart(4, '0');
     ctx.fillText(`TIME ${mins}:${secs}`, ctx.canvas.width - 200, 40);
 
+    const bestLapStr = player.bestLap === 0 ? "BEST --.--" : `BEST ${player.bestLap.toFixed(1)}s`;
+    ctx.fillText(bestLapStr, ctx.canvas.width - 200, 75);
+
+    const barX = 30;
+    const barY = 84;
+    const barW = 180;
+    const barH = 6;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
+    ctx.fillRect(barX, barY, barW, barH);
+    const speedRatio = Math.min(1, Math.abs(player.speed) / player.maxSpeed);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(barX, barY, barW * speedRatio, barH);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, barH);
+
     this.drawMinimap(world);
 
     if (countdownState > 0) {
@@ -230,14 +321,23 @@ export class Renderer {
     ctx.fillText("RACE RESULTS", ctx.canvas.width / 2, 170);
 
     const rank = world.cars.findIndex(c => c.id === player.id) + 1;
-    ctx.font = "bold 24px monospace";
-    ctx.fillText(`FINAL POSITION: ${rank} / ${world.cars.length}`, ctx.canvas.width / 2, 230);
-    ctx.fillText(`TOTAL TIME: ${player.finishTime.toFixed(2)}s`, ctx.canvas.width / 2, 280);
-    ctx.fillText(`BEST LAP: ${player.bestLap.toFixed(2)}s`, ctx.canvas.width / 2, 330);
+    ctx.font = "bold 22px monospace";
+    ctx.fillText(`FINAL POSITION: ${rank} / ${world.cars.length}`, ctx.canvas.width / 2, 220);
+    ctx.fillText(`TOTAL TIME: ${player.finishTime.toFixed(2)}s`, ctx.canvas.width / 2, 260);
+    ctx.fillText(player.bestLap === 0 ? "BEST LAP: --.--" : `BEST LAP: ${player.bestLap.toFixed(2)}s`, ctx.canvas.width / 2, 300);
+
+    // List top 3 finishers
+    ctx.font = "16px monospace";
+    const sortedCars = [...world.cars].sort((a, b) => a.finishTime - b.finishTime);
+    sortedCars.slice(0, 3).forEach((c, idx) => {
+      const lineStr = `${idx + 1}. ${c.name || (c.isPlayer ? "Player" : "AI " + c.id)} — ${c.finishTime.toFixed(2)}s`;
+      ctx.fillStyle = c.isPlayer ? "#38bdf8" : "#cbd5e1";
+      ctx.fillText(lineStr, ctx.canvas.width / 2, 345 + idx * 24);
+    });
 
     ctx.fillStyle = "#38bdf8";
     ctx.font = "18px monospace";
-    ctx.fillText("PRESS 'R' TO RESTART", ctx.canvas.width / 2, 420);
+    ctx.fillText("PRESS 'R' TO RESTART", ctx.canvas.width / 2, 435);
 
     ctx.restore();
   }

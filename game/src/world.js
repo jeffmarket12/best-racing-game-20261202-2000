@@ -31,6 +31,7 @@ export class World {
       y: this.trackPoints[0].y - 20,
       vx: 0, vy: 0,
       angle: -Math.PI / 2,
+      targetNode: 1,
       speed: 0,
       maxSpeed: CONFIG.maxSpeed,
       accel: CONFIG.acceleration,
@@ -101,6 +102,17 @@ export class World {
         ai.targetNode = 6;
       }
     } else if (this.shotMode === 'battle') {
+
+      this.skids = [
+        {x: 770, y: 155, angle: -3.0, len: 35},
+        {x: 790, y: 158, angle: -3.1, len: 40},
+        {x: 810, y: 162, angle: -3.14, len: 38},
+        {x: 835, y: 165, angle: -3.05, len: 42},
+        {x: 860, y: 170, angle: -2.8, len: 30},
+        {x: 885, y: 175, angle: -2.6, len: 32},
+        {x: 750, y: 140, angle: -2.9, len: 28},
+        {x: 820, y: 145, angle: -3.0, len: 36}
+      ];
       const p = this.cars[0];
       p.lap = 2;
       p.checkpoint = 4;
