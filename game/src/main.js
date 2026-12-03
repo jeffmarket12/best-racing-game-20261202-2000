@@ -38,7 +38,7 @@ function render() {
   renderer.clear();
   renderer.drawWorld(world);
   
-  const player = world.cars[0];
+  const player = world.cars.find(c => c.isPlayer);
   const countdownState = countdown > 0 ? Math.ceil(countdown) : 0;
   
   if (shotMode === 'start') {

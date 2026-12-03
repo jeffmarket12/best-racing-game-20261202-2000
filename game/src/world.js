@@ -21,6 +21,7 @@ export class World {
   initCars() {
     const silhouettes = ['f1', 'gt', 'muscle', 'buggy', 'wedge', 'hatch'];
     const colors = ['#38bdf8', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+    const trackAngle = Math.atan2(this.trackPoints[1].y - this.trackPoints[0].y, this.trackPoints[1].x - this.trackPoints[0].x);
     
     // Player (spread grid)
     this.cars.push({
@@ -30,7 +31,7 @@ export class World {
       x: this.trackPoints[0].x - 60,
       y: this.trackPoints[0].y - 20,
       vx: 0, vy: 0,
-      angle: -Math.PI / 2,
+      angle: trackAngle,
       targetNode: 1,
       speed: 0,
       maxSpeed: CONFIG.maxSpeed,
@@ -46,7 +47,8 @@ export class World {
       bestLap: 0,
       lastLapTime: 0,
       lapStartTime: 0,
-      drift: 0
+      drift: 0,
+      skill: 1
     });
 
     // AI Opponents (spread grid)
@@ -60,7 +62,7 @@ export class World {
         x: this.trackPoints[0].x + offsetX,
         y: this.trackPoints[0].y + offsetY,
         vx: 0, vy: 0,
-        angle: -Math.PI / 2,
+        angle: trackAngle,
         speed: 0,
         maxSpeed: CONFIG.maxSpeed * (0.92 + this.rng.next() * 0.12),
         accel: CONFIG.acceleration * 0.95,
@@ -154,7 +156,7 @@ export class World {
   }
 
   update(input, dt, raceTime) {
-    const player = this.cars[0];
+    const player = this.cars.find(c => c.isPlayer);
 
     if (this.shotMode === 'start') {
       player.speed = 0;
@@ -193,9 +195,9 @@ export class World {
     }
 
     // AI update
-    for (let i = 1; i < this.cars.length; i++) {
+    for (let i = 0; i < this.cars.length; i++) {
       const ai = this.cars[i];
-      if (ai.finished) continue;
+      if (ai.isPlayer || ai.finished) continue;
 
       const target = this.trackPoints[ai.targetNode];
       const dx = target.x - ai.x;
@@ -261,7 +263,8 @@ export class World {
         }
       }
     }
-    car.distance = car.lap * 10000 + car.checkpoint * 1000 - Math.hypot(car.x - targetNode.x, car.y - targetNode.y);
+    const currentNode = this.trackPoints[car.checkpoint];
+    car.distance = car.lap * 10000 + car.checkpoint * 1000 - Math.hypot(car.x - currentNode.x, car.y - currentNode.y);
   }
 
   sortStandings() {
