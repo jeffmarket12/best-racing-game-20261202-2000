@@ -22,13 +22,13 @@ export class World {
     const silhouettes = ['f1', 'gt', 'muscle', 'buggy', 'wedge', 'hatch'];
     const colors = ['#38bdf8', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
     
-    // Player
+    // Player (spread grid)
     this.cars.push({
       id: 0,
       name: CONFIG.gameName,
       isPlayer: true,
-      x: this.trackPoints[0].x - 30,
-      y: this.trackPoints[0].y,
+      x: this.trackPoints[0].x - 60,
+      y: this.trackPoints[0].y - 20,
       vx: 0, vy: 0,
       angle: -Math.PI / 2,
       speed: 0,
@@ -48,10 +48,10 @@ export class World {
       drift: 0
     });
 
-    // AI Opponents
+    // AI Opponents (spread grid)
     for (let i = 1; i <= CONFIG.aiCount; i++) {
-      const offsetX = (i % 2 === 0 ? 1 : -1) * 35;
-      const offsetY = Math.floor((i - 1) / 2) * 45 - 20;
+      const offsetX = (i % 2 === 0 ? 1 : -1) * 55 - 40;
+      const offsetY = Math.floor((i - 1) / 2) * 70 - 35;
       this.cars.push({
         id: i,
         name: `AI ${i}`,
@@ -81,23 +81,56 @@ export class World {
     }
 
     // Apply deterministic initial states for shots
-    if (this.shotMode === 'play' || this.shotMode === 'battle') {
+    if (this.shotMode === 'play') {
       const p = this.cars[0];
       p.lap = 2;
-      p.checkpoint = 3;
-      p.x = 900; p.y = 250;
+      p.checkpoint = 5;
+      p.x = 900; p.y = 150;
       p.speed = 7.2;
-      p.angle = -0.5;
+      p.angle = Math.PI;
+      p.targetNode = 6;
 
-      // Position AI close to player for battle/play shots
       for (let i = 1; i < this.cars.length; i++) {
         const ai = this.cars[i];
         ai.lap = 2;
-        ai.checkpoint = 3;
-        ai.x = p.x + (i * 25) - 50;
-        ai.y = p.y + ((i % 2 === 0) ? 30 : -30);
+        ai.checkpoint = 5;
+        ai.x = 900 - (i * 70);
+        ai.y = 150;
         ai.speed = 7.0;
-        ai.angle = -0.55;
+        ai.angle = Math.PI;
+        ai.targetNode = 6;
+      }
+    } else if (this.shotMode === 'battle') {
+      const p = this.cars[0];
+      p.lap = 2;
+      p.checkpoint = 4;
+      p.x = 820; p.y = 150;
+      p.speed = 8.5;
+      p.angle = -3.14;
+      p.isDrifting = true;
+
+      for (let i = 1; i < this.cars.length; i++) {
+        const ai = this.cars[i];
+        ai.lap = 2;
+        ai.checkpoint = 4;
+        ai.isDrifting = true;
+        if (i === 1) {
+          ai.x = 740; ai.y = 150;
+          ai.speed = 8.8;
+          ai.angle = -3.0;
+        } else if (i === 2) {
+          ai.x = 900; ai.y = 180;
+          ai.speed = 7.9;
+          ai.angle = -2.6;
+        } else if (i === 3) {
+          ai.x = 650; ai.y = 190;
+          ai.speed = 7.6;
+          ai.angle = -2.4;
+        } else {
+          ai.x = 980; ai.y = 250;
+          ai.speed = 7.2;
+          ai.angle = -1.8;
+        }
       }
     } else if (this.shotMode === 'finish') {
       this.cars.forEach((c, idx) => {

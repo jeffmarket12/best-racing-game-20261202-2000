@@ -16,14 +16,28 @@ export class Renderer {
     // Grass runoff details & grandstands
     ctx.fillStyle = "#166534";
     ctx.fillRect(120, 120, 280, 160);
+    ctx.fillStyle = "#047857";
+    ctx.fillRect(130, 130, 260, 40);
+    ctx.fillStyle = "#ffffff";
+    for(let gx = 140; gx < 380; gx += 20) {
+      ctx.fillRect(gx, 140, 10, 20);
+    }
+
+    ctx.fillStyle = "#166534";
     ctx.fillRect(780, 380, 260, 220);
+    ctx.fillStyle = "#047857";
+    ctx.fillRect(790, 390, 240, 50);
+    ctx.fillStyle = "#f59e0b";
+    for(let gx = 800; gx < 1010; gx += 35) {
+      ctx.beginPath(); ctx.arc(gx, 415, 12, 0, Math.PI*2); ctx.fill();
+    }
 
-    // Track asphalt
-    ctx.lineWidth = CONFIG.trackWidth;
-    ctx.lineCap = 'round';
+    // Red curbs
+    ctx.lineWidth = CONFIG.trackWidth + 16;
+    ctx.lineCap = 'butt';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = CONFIG.asphaltColor;
-
+    ctx.strokeStyle = CONFIG.curbRed;
+    ctx.setLineDash([26, 26]);
     ctx.beginPath();
     world.trackPoints.forEach((p, idx) => {
       if (idx === 0) ctx.moveTo(p.x, p.y);
@@ -31,13 +45,35 @@ export class Renderer {
     });
     ctx.closePath();
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    // Red/white curbs
-    ctx.lineWidth = CONFIG.trackWidth + 12;
-    ctx.strokeStyle = CONFIG.curbRed;
-    ctx.setLineDash([22, 22]);
+    // White curbs (offset)
+    ctx.lineWidth = CONFIG.trackWidth + 16;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = CONFIG.curbWhite;
+    ctx.setLineDash([26, 26]);
+    ctx.lineDashOffset = 26;
+    ctx.beginPath();
+    world.trackPoints.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+
+    // Track asphalt (clearly visible in the middle)
+    ctx.lineWidth = CONFIG.trackWidth;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = CONFIG.asphaltColor;
+    ctx.beginPath();
+    world.trackPoints.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
 
     // Start/finish checkered line & gantry
     const p0 = world.trackPoints[0];
@@ -64,41 +100,48 @@ export class Renderer {
     ctx.translate(car.x, car.y);
     ctx.rotate(car.angle);
 
+    if (car.isDrifting || car.speed > 6.0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.beginPath();
+      ctx.arc(-22 - Math.random()*8, (Math.random()-0.5)*16, 10 + Math.random()*8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = car.color;
     if (car.silhouette === 'f1') {
-      ctx.fillRect(-22, -10, 44, 20);
+      ctx.fillRect(-28, -13, 56, 26);
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-15, -14, 8, 28);
-      ctx.fillRect(10, -16, 12, 32);
+      ctx.fillRect(-18, -18, 10, 36);
+      ctx.fillRect(12, -20, 16, 40);
     } else if (car.silhouette === 'gt') {
-      ctx.fillRect(-20, -12, 40, 24);
+      ctx.fillRect(-26, -15, 52, 30);
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(-5, -10, 18, 20);
+      ctx.fillRect(-6, -13, 24, 26);
     } else if (car.silhouette === 'muscle') {
-      ctx.fillRect(-24, -14, 48, 28);
+      ctx.fillRect(-30, -18, 60, 36);
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-8, -12, 20, 24);
+      ctx.fillRect(-10, -15, 26, 30);
     } else if (car.silhouette === 'buggy') {
-      ctx.fillRect(-18, -10, 36, 20);
+      ctx.fillRect(-24, -13, 48, 26);
       ctx.fillStyle = "#f8fafc";
-      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
     } else if (car.silhouette === 'wedge') {
       ctx.beginPath();
-      ctx.moveTo(22, 0);
-      ctx.lineTo(-20, -12);
-      ctx.lineTo(-20, 12);
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-26, -16);
+      ctx.lineTo(-26, 16);
       ctx.closePath();
       ctx.fill();
     } else {
-      ctx.fillRect(-18, -11, 36, 22);
+      ctx.fillRect(-24, -14, 48, 28);
     }
 
     // Wheels
     ctx.fillStyle = "#000000";
-    ctx.fillRect(-14, -16, 10, 6);
-    ctx.fillRect(-14, 10, 10, 6);
-    ctx.fillRect(6, -16, 10, 6);
-    ctx.fillRect(6, 10, 10, 6);
+    ctx.fillRect(-18, -20, 14, 8);
+    ctx.fillRect(-18, 12, 14, 8);
+    ctx.fillRect(8, -20, 14, 8);
+    ctx.fillRect(8, 12, 14, 8);
 
     ctx.restore();
   }
