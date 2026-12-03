@@ -214,12 +214,50 @@ export class World {
       while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
       ai.angle += Math.max(-0.05, Math.min(0.05, angleDiff));
-      ai.speed = Math.min(ai.maxSpeed * ai.skill, ai.speed + ai.accel);
+      // Brake into corners: target speed drops when the steering demand is large
+      const cornerFactor = 1 - Math.min(0.45, Math.abs(angleDiff) * 0.35);
+      // Rubber-banding: ease off when far ahead of the player, push when far behind (clamped +-8%)
+      const gap = player.finished ? 0 : player.distance - ai.distance;
+      const rubberFactor = Math.max(0.92, Math.min(1.08, 1 + gap * 0.00004));
+      const targetSpeed = ai.maxSpeed * ai.skill * cornerFactor * rubberFactor;
+      if (ai.speed < targetSpeed) {
+        ai.speed = Math.min(targetSpeed, ai.speed + ai.accel);
+      } else {
+        ai.speed = Math.max(targetSpeed, ai.speed - CONFIG.braking);
+      }
 
       ai.x += Math.cos(ai.angle) * ai.speed;
       ai.y += Math.sin(ai.angle) * ai.speed;
 
+      if (!this.isOnTrack(ai.x, ai.y)) {
+        ai.speed *= (1 - CONFIG.offroadFriction);
+      }
       this.updateCarProgress(ai, raceTime);
+    }
+
+    // Car-to-car contact: push overlapping cars apart, exchange a little speed
+    for (let i = 0; i < this.cars.length; i++) {
+      for (let j = i + 1; j < this.cars.length; j++) {
+        const a = this.cars[i];
+        const b = this.cars[j];
+        if (a.finished || b.finished) continue;
+        const cdx = b.x - a.x;
+        const cdy = b.y - a.y;
+        const cdist = Math.hypot(cdx, cdy);
+        const minDist = 28;
+        if (cdist > 0 && cdist < minDist) {
+          const overlap = (minDist - cdist) / 2;
+          const nx = cdx / cdist;
+          const ny = cdy / cdist;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+          const speedDiff = (a.speed - b.speed) * 0.1;
+          a.speed -= speedDiff;
+          b.speed += speedDiff;
+        }
+      }
     }
 
     this.updateCarProgress(player, raceTime);
